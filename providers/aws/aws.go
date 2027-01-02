@@ -574,6 +574,8 @@ func newProvider(o *config.Options, shared *GlobalServices) *Provider {
 	p.ELB.SetSubnetResolver(p.VPC.Mock)
 	// RegisterTargets checks instance and lambda targets exist, as ELBv2 does.
 	p.ELB.SetInstanceResolver(p.EC2.Mock)
+	// An address or a network interface goes only to an instance that exists.
+	p.VPC.SetInstanceResolver(p.EC2.Mock)
 	p.ELB.SetFunctionResolver(p.Lambda.Mock)
 	// Trust stores read CA bundles and revocation lists from S3.
 	p.ELB.SetObjectStore(p.S3.Mock)
@@ -626,6 +628,7 @@ func newProvider(o *config.Options, shared *GlobalServices) *Provider {
 	// MSK publishes DEFAULT-level AWS/Kafka metrics for each ACTIVE provisioned
 	// cluster once a minute, from the serve scheduler (see Tickables).
 	p.Kafka.SetMonitoring(p.CloudWatch.Mock.AutoMetrics())
+	p.OpenSearch.SetMonitoring(p.CloudWatch.Mock.AutoMetrics())
 	// CloudWatch alarm -> SNS: an alarm state transition fires its configured
 	// SNS-topic actions, fanning a notification out to the topic's subscribers.
 	p.CloudWatch.SetSNSPublisher(p.SNS.Mock)

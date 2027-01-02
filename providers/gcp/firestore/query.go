@@ -130,6 +130,10 @@ func (m *Mock) RunQuery(ctx context.Context, query driver.FirestoreQuery) (*driv
 // matches checks a query and returns copies of the documents it selects, each
 // with its collection under fieldCollPath.
 func (m *Mock) matches(ctx context.Context, q *driver.FirestoreQuery) ([]map[string]any, error) {
+	if err := checkQueryArrays(q); err != nil {
+		return nil, err
+	}
+
 	if err := m.CheckDatabase(q.Project, q.Database); err != nil {
 		return nil, err
 	}
@@ -255,6 +259,10 @@ func (m *Mock) ListOrdered(ctx context.Context, list driver.FirestoreList) (*dri
 		return nil, err
 	}
 
+	if list.Limit < 0 {
+		return nil, cerrors.Newf(cerrors.InvalidArgument, "invalid pageSize %d: must be a non-negative integer", list.Limit)
+	}
+
 	res, err := m.Scan(ctx, driver.ScanInput{
 		Table: firestorevalue.CollectionKey(list.Project, list.Database, list.Collection), Limit: wholeCollection,
 	})
@@ -310,6 +318,10 @@ func shapeResults(items []map[string]any, q *driver.FirestoreQuery) []map[string
 	items = applyCursor(items, keys, q.StartAt, true)
 	items = applyCursor(items, keys, q.EndAt, false)
 	items = applyOffsetLimit(items, q.Offset, q.Limit)
+
+	if q.HasLimit && q.Limit == 0 {
+		items = nil
+	}
 
 	return applySelect(items, q.Select)
 }
@@ -388,7 +400,7 @@ func fieldPresent(item map[string]any, path string) bool {
 
 	cur := item
 
-	segs := strings.Split(path, ".")
+	segs := firestorevalue.SplitFieldPath(path)
 	for i, seg := range segs {
 		v, ok := cur[seg]
 		if !ok {
@@ -572,7 +584,7 @@ func resolveField(item map[string]any, path string) any {
 
 	var cur any = item
 
-	for _, seg := range strings.Split(path, ".") {
+	for _, seg := range firestorevalue.SplitFieldPath(path) {
 		m, ok := cur.(map[string]any)
 		if !ok {
 			return nil
